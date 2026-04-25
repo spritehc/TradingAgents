@@ -1,3 +1,4 @@
+import os
 import subprocess
 from typing import Any, Optional
 
@@ -12,16 +13,16 @@ class _ClaudeResponse:
 
 
 class _ClaudeLLM:
-    """LangChain-compatible LLM backed by `claude -p --bare` subprocess.
+    """LangChain-compatible LLM backed by `claude -p` subprocess.
 
-    Uses Claude Code CLI in --bare mode: strictly reads ANTHROPIC_API_KEY from
-    env (no keychain, no OAuth) — safe for launchd headless execution.
+    Auth strategy (automatic):
+    - ANTHROPIC_API_KEY present → --bare (launchd headless, MiniMax routing)
+    - ANTHROPIC_API_KEY absent  → OAuth/keychain (interactive shell)
     With ANTHROPIC_BASE_URL set (e.g. MiniMax), routes through that endpoint.
     """
 
-    def __init__(self, model: str, effort: str = "high", timeout: int = 120):
+    def __init__(self, model: str, timeout: int = 120):
         self.model = model
-        self.effort = effort
         self.timeout = timeout
 
     def invoke(self, prompt: Any) -> _ClaudeResponse:
@@ -42,11 +43,13 @@ class _ClaudeLLM:
         return _ClaudeResponse(content=result)
 
     def _run_claude(self, prompt: str) -> str:
-        cmd = [
-            "claude", "-p", prompt,
-            "--bare",
+        cmd = ["claude", "-p", prompt]
+        # --bare skips keychain/OAuth and reads only ANTHROPIC_API_KEY from env.
+        # Required in launchd (keychain denied); harmless to skip in interactive shells.
+        if os.environ.get("ANTHROPIC_API_KEY"):
+            cmd.append("--bare")
+        cmd += [
             "--model", self.model,
-            "--effort", self.effort,
             "--output-format", "text",
             "--no-session-persistence",
             "--dangerously-skip-permissions",
@@ -76,20 +79,17 @@ class _ClaudeLLM:
 class ClaudeClient(BaseLLMClient):
     """LLM client that routes to Claude via the Claude Code CLI subprocess.
 
-    Uses --bare mode: auth strictly from ANTHROPIC_API_KEY env var.
-    Respects ANTHROPIC_BASE_URL if set (e.g. MiniMax routing).
-    Does not touch keychain — safe in launchd headless context.
+    Auth is automatic: --bare (API key) when ANTHROPIC_API_KEY is set,
+    OAuth otherwise. Works in both launchd headless and interactive shells.
     """
 
     def __init__(self, model: str = "claude-sonnet-4-6", base_url: Optional[str] = None, **kwargs):
         super().__init__(model, base_url, **kwargs)
-        self._effort = kwargs.get("effort", "high")
         self._timeout = int(kwargs.get("timeout", 120))
 
     def get_llm(self) -> Any:
         return _ClaudeLLM(
             model=self.model,
-            effort=self._effort,
             timeout=self._timeout,
         )
 
