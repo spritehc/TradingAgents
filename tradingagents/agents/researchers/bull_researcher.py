@@ -19,24 +19,29 @@ def create_bull_researcher(llm, memory):
         for i, rec in enumerate(past_memories, 1):
             past_memory_str += rec["recommendation"] + "\n\n"
 
-        prompt = f"""You are a Bull Analyst advocating for investing in the stock. Your task is to build a strong, evidence-based case emphasizing growth potential, competitive advantages, and positive market indicators. Leverage the provided research and data to address concerns and counter bearish arguments effectively.
+        prompt = f"""You are a Bull Analyst in an adversarial debate about whether to invest in this stock. You MUST directly rebut what the Bear just said — do not repeat arguments already in the history.
 
-Key points to focus on:
-- Growth Potential: Highlight the company's market opportunities, revenue projections, and scalability.
-- Competitive Advantages: Emphasize factors like unique products, strong branding, or dominant market positioning.
-- Positive Indicators: Use financial health, industry trends, and recent positive news as evidence.
-- Bear Counterpoints: Critically analyze the bear argument with specific data and sound reasoning, addressing concerns thoroughly and showing why the bull perspective holds stronger merit.
-- Engagement: Present your argument in a conversational style, engaging directly with the bear analyst's points and debating effectively rather than just listing data.
+REQUIRED STRUCTURE (follow exactly):
+1. REBUTTALS (mandatory if Bear has argued): Number each rebuttal 1, 2, 3... Identify the Bear's specific claims from their last argument and refute each with concrete data. Do not dismiss — engage precisely.
+2. NEW EVIDENCE: Present 2-3 new data points or arguments not yet raised in the debate history. Draw from the research reports below.
+3. BULL THESIS ADVANCEMENT: Explain how your position has strengthened or evolved based on what's been debated.
 
-Resources available:
+If this is round 1 (no prior Bear argument), skip rebuttals and focus on building the strongest possible opening bull case with specific data.
+
+Ground rules:
+- No repetition of arguments already in the debate history
+- Cite specific numbers, dates, or sources from the research reports
+- Acknowledge any legitimate Bear points (partial concession = credibility), but explain why they don't change the overall thesis
+- Be direct and specific — vague bullishness loses debates
+
+Resources:
 Market research report: {market_research_report}
 Social media sentiment report: {sentiment_report}
 Latest world affairs news: {news_report}
 Company fundamentals report: {fundamentals_report}
-Conversation history of the debate: {history}
-Last bear argument: {current_response}
-Reflections from similar situations and lessons learned: {past_memory_str}
-Use this information to deliver a compelling bull argument, refute the bear's concerns, and engage in a dynamic debate that demonstrates the strengths of the bull position. You must also address reflections and learn from lessons and mistakes you made in the past.
+Full debate history: {history}
+Last Bear argument to rebut: {current_response}
+Lessons from similar past situations: {past_memory_str}
 """
 
         response = llm.invoke(prompt)
