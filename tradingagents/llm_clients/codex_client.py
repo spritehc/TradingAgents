@@ -1,6 +1,10 @@
 import json
+import logging
 import subprocess
 from typing import Any, Optional
+
+from langchain_core.runnables import Runnable, RunnableConfig
+from pydantic import BaseModel
 
 from .base_client import BaseLLMClient
 
@@ -10,6 +14,56 @@ class _CodexResponse:
 
     def __init__(self, content: str):
         self.content = content
+
+
+class _StructuredCodexLLM(Runnable):
+    """Runnable wrapper that enforces a Pydantic schema via prompt-level JSON instruction."""
+
+    def __init__(self, parent: "_CodexLLM", schema: type, agent_name: str):
+        super().__init__()
+        self._parent = parent
+        self._schema = schema
+        self._agent_name = agent_name
+
+    def _schema_json(self) -> str:
+        try:
+            return json.dumps(self._schema.model_json_schema())
+        except AttributeError:
+            return json.dumps(self._schema.schema())
+
+    def invoke(self, input: Any, config: RunnableConfig | None = None, **kwargs: Any) -> BaseModel:
+        if isinstance(input, str):
+            text = input
+        elif isinstance(input, list):
+            parts = []
+            for msg in input:
+                content = getattr(msg, "content", None) or (
+                    msg.get("content", "") if isinstance(msg, dict) else ""
+                )
+                parts.append(str(content))
+            text = "\n\n".join(parts)
+        else:
+            text = str(input)
+
+        schema_json = self._schema_json()
+        instruction = (
+            f"Respond ONLY with valid JSON conforming to this schema:\n"
+            f"{schema_json}\n"
+            f"Do not include any text before or after the JSON object."
+        )
+        full_text = f"{instruction}\n\n{text}"
+        raw = self._parent._run_codex(full_text)
+
+        m = re.search(r"\{.*\}", raw, re.DOTALL)
+        if not m:
+            raise ValueError(
+                f"{self._agent_name}: no JSON object found in structured output response"
+            )
+        try:
+            data = json.loads(m.group())
+            return self._schema.model_validate(data)
+        except Exception:
+            raise
 
 
 class _CodexLLM:
@@ -86,6 +140,10 @@ class _CodexLLM:
                     if text:
                         lines.append(text)
         return "\n".join(lines).strip()
+
+    def with_structured_output(self, schema: type, **kwargs: Any) -> Runnable:
+        """Return a runnable that enforces the Pydantic schema via prompt-level instruction."""
+        return _StructuredCodexLLM(parent=self, schema=schema, agent_name="CodexCLI")
 
 
 class CodexClient(BaseLLMClient):
