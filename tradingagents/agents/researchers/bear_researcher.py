@@ -12,13 +12,6 @@ def create_bear_researcher(llm):
         news_report = state["news_report"]
         fundamentals_report = state["fundamentals_report"]
 
-        curr_situation = f"{market_research_report}\n\n{sentiment_report}\n\n{news_report}\n\n{fundamentals_report}"
-        past_memories = memory.get_memories(curr_situation, n_matches=2)
-
-        past_memory_str = ""
-        for i, rec in enumerate(past_memories, 1):
-            past_memory_str += rec["recommendation"] + "\n\n"
-
         prompt = f"""You are a Bear Analyst in an adversarial debate about whether to invest in this stock. You MUST directly rebut what the Bull just said — do not repeat arguments already in the history.
 
 REQUIRED STRUCTURE (follow exactly):
@@ -41,7 +34,6 @@ Latest world affairs news: {news_report}
 Company fundamentals report: {fundamentals_report}
 Full debate history: {history}
 Last Bull argument to rebut: {current_response}
-Lessons from similar past situations: {past_memory_str}
 """
 
         response = llm.invoke(prompt)

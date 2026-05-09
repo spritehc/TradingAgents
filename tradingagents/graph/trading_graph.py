@@ -153,6 +153,22 @@ class TradingAgentsGraph:
             if effort:
                 kwargs["effort"] = effort
 
+        elif provider == "claude_cli":
+            timeout = self.config.get("claude_cli_timeout")
+            if timeout:
+                kwargs["timeout"] = int(timeout)
+
+        # Also check per-model providers (deep_think_llm_provider, quick_think_llm_provider)
+        for per_model_provider in (
+            self.config.get("deep_think_llm_provider", "").lower(),
+            self.config.get("quick_think_llm_provider", "").lower(),
+        ):
+            if per_model_provider == "claude_cli":
+                timeout = self.config.get("claude_cli_timeout")
+                if timeout:
+                    kwargs["timeout"] = int(timeout)
+                    break
+
         return kwargs
 
     def _create_tool_nodes(self) -> Dict[str, ToolNode]:
