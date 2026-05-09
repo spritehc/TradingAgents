@@ -22,6 +22,10 @@ def create_llm_client(
 ) -> BaseLLMClient:
     """Create an LLM client for the specified provider.
 
+    Provider modules are imported lazily so that simply importing this
+    factory (e.g. during test collection) does not pull in heavy LLM SDKs
+    or fail when their API keys are absent.
+
     Args:
         provider: LLM provider name
         model: Model name/identifier
@@ -37,15 +41,19 @@ def create_llm_client(
     provider_lower = provider.lower()
 
     if provider_lower in _OPENAI_COMPATIBLE:
+        from .openai_client import OpenAIClient
         return OpenAIClient(model, base_url, provider=provider_lower, **kwargs)
 
     if provider_lower == "anthropic":
+        from .anthropic_client import AnthropicClient
         return AnthropicClient(model, base_url, **kwargs)
 
     if provider_lower == "google":
+        from .google_client import GoogleClient
         return GoogleClient(model, base_url, **kwargs)
 
     if provider_lower == "azure":
+        from .azure_client import AzureOpenAIClient
         return AzureOpenAIClient(model, base_url, **kwargs)
 
     if provider_lower == "codex":
